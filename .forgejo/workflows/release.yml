@@ -1,0 +1,89 @@
+name: Auto Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Generate changelog from commits
+        run: |
+          CURRENT_TAG="${GITHUB_REF_NAME}"
+          PREV_TAG=$(git describe --tags --abbrev=0 "${CURRENT_TAG}^" 2>/dev/null || true)
+          
+          if [ -n "$PREV_TAG" ]; then
+            echo "## Changes since ${PREV_TAG}" > release_notes.md
+            git log "${PREV_TAG}..${CURRENT_TAG}" --no-merges --pretty=format:"- %s (%h)" >> release_notes.md
+          else
+            echo "## Initial Release" > release_notes.md
+            git log "${CURRENT_TAG}" --no-merges --pretty=format:"- %s (%h)" >> release_notes.md
+          fi
+
+      - name: Create Forgejo Release
+        run: |
+          PAYLOAD=$(jq -n \
+            --arg tag "${GITHUB_REF_NAME}" \
+            --arg name "Release ${GITHUB_REF_NAME}" \
+            --rawfile body release_notes.md \
+            '{tag_name: $tag, name: $name, body: $body, draft: false, prerelease: false}')
+          
+          curl -f -sS -X POST \
+            -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            "${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}/releases"
+
+  build:
+    name: Build School Static Site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build School site
+        run: npm run web:build
+
+      - name: Upload built site artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: school-dist
+          path: ./dist
+          retention-days: 1
+
+  deploy:
+    name: Deploy Site & Nginx Config
+    needs: build
+    runs-on: host
+    steps:
+      - name: Checkout repository (for Nginx config)
+        uses: actions/checkout@v4
+
+      - name: Download built site artifact
+        uses: actions/download-artifact@v3
+        with:
+          name: school-dist
+          path: _site
+
+      - name: Sync static site to /var/www/school
+        run: |
+          mkdir -p /var/www/school
+          rsync -a --delete _site/ /var/www/school/
+          chown -R root:root /var/www/school
+
+      - name: Deploy Nginx config and reload
+        run: |
+          rm -f /etc/nginx/sites-available/school.conf /etc/nginx/sites-enabled/school.conf
+          install -m 0644 -o root -g root deploy/school.conf /etc/nginx/conf.d/school.conf
+          nginx -t
+          systemctl reload nginx

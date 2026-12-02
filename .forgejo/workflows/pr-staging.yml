@@ -25,16 +25,49 @@ jobs:
   #        run: npm run lint:eslint
 
 
-  deploy-staging:
-    name: Deploy Staging Stack
-    needs: test
+  build:
+    name: Build School Static Site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build School site
+        run: npm run web:build
+
+      - name: Upload built site artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: school-dev-dist
+          path: ./dist
+          retention-days: 1
+
+  deploy:
+    name: Deploy Site & Nginx Config
+    needs: build
     runs-on: host
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v7
+      - name: Checkout repository (for Nginx config)
+        uses: actions/checkout@v4
 
-      - name: Build & Deploy Self-Hosted Dev Containers
+      - name: Download built site artifact
+        uses: actions/download-artifact@v3
+        with:
+          name: school-dev-dist
+          path: _site
+
+      - name: Sync static site to /var/www/school
         run: |
-          echo "Deploying updated Docker containers to Dev environment..."
-          docker compose -f compose.dev.yaml down
-          docker compose -f compose.dev.yaml up -d --build
+          mkdir -p /var/www/school
+          rsync -a --delete _site/ /var/www/school-dev/
+          chown -R root:root /var/www/school-dev
+
+      - name: Deploy Nginx config and reload
+        run: |
+          rm -f /etc/nginx/sites-available/school-dev.conf /etc/nginx/sites-enabled/school-dev.conf
+          install -m 0644 -o root -g root deploy/school-dev.conf /etc/nginx/conf.d/school-dev.conf
+          nginx -t
+          systemctl reload nginx
