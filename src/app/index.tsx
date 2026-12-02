@@ -1,120 +1,59 @@
-import {
-  View,
-  StyleSheet,
-  useWindowDimensions,
-  useColorScheme,
-} from 'react-native';
-import {
-  MD3DarkTheme,
-  MD3LightTheme,
-  Text,
-  Surface,
-  TouchableRipple,
-} from 'react-native-paper';
+import { Column, Host, ScrollView, Text } from '@expo/ui';
 import { useRouter } from 'expo-router';
+import { View, useColorScheme, useWindowDimensions } from 'react-native';
 import { CustomAppbarHeader } from '@/components/CustomAppbarHeader';
-import { ScrollView } from 'react-native';
-import React from 'react';
 
-const COLUMNS = 3;
 const GAP = 12;
 const PADDING = 18;
 
 export default function Index() {
   const router = useRouter();
-  const colorScheme = useColorScheme();
-  const theme = colorScheme === 'dark' ? MD3DarkTheme : MD3LightTheme;
-
-  // Initialize dimensions BEFORE using screenWidth
+  const isDark = useColorScheme() === 'dark';
   const { width: screenWidth } = useWindowDimensions();
   const isSm = screenWidth >= 600;
 
-  const itemWidth = (
-    isSm ? `${Math.floor(100 / COLUMNS - 2)}%` : '100%'
-  ) as `${number}%`;
-
   return (
-    // Explicit flex: 1 View container instead of <> prevents Safari collapse
-    <Surface
+    <View
       style={{
         flex: 1,
         width: '100%',
-        backgroundColor: theme.colors.background,
+        backgroundColor: isDark ? '#141218' : '#fef7ff',
       }}
     >
       <CustomAppbarHeader title="Demo 大學" />
-      <ScrollView
-        style={{
-          flex: 1,
-          width: '100%',
-          backgroundColor: theme.colors.background,
-        }}
-        contentContainerStyle={[styles.container, { flexGrow: 1 }]}
+      <Host
+        style={{ flex: 1, width: '100%' }}
+        ignoreSafeArea="all"
+        colorScheme={isDark ? 'dark' : 'light'}
       >
-        <View style={[styles.grid, { gap: isSm ? GAP : 0 }]}>
-          <Surface
-            elevation={1}
-            style={[
-              styles.item,
-              {
-                width: itemWidth,
-                aspectRatio: isSm ? 1 : 2.5,
-                backgroundColor: theme.colors.elevation.level1,
-                borderRadius: 12,
-              },
-            ]}
-          >
-            <TouchableRipple
+        <ScrollView style={{ width: '100%', height: '100%' }}>
+          <Column spacing={GAP} style={{ padding: PADDING }}>
+            <Column
               onPress={() => router.push('/browse')}
+              alignment="center"
+              spacing={4}
               style={{
-                flex: 1,
-                width: '100%',
+                width: isSm ? 200 : undefined,
+                padding: 24,
                 borderRadius: 12,
-                overflow: 'hidden',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 16,
+                borderWidth: 1,
+                borderColor: isDark ? '#49454f' : '#e0dde5',
+                backgroundColor: isDark ? '#211f26' : '#f7f2fa',
               }}
             >
-              <View pointerEvents="none" style={{ alignItems: 'center' }}>
-                <Text
-                  variant="titleLarge"
-                  style={{ color: theme.colors.onSurface }}
-                >
-                  課程
-                </Text>
-                <Text
-                  variant="bodyMedium"
-                  style={{ color: theme.colors.onSurfaceVariant }}
-                >
-                  課程查詢
-                </Text>
-              </View>
-            </TouchableRipple>
-          </Surface>
-        </View>
-      </ScrollView>
-    </Surface>
+              <Text textStyle={{ fontSize: 22, fontWeight: '600' }}>課程</Text>
+              <Text
+                textStyle={{
+                  fontSize: 14,
+                  color: isDark ? '#cac4d0' : '#49454f',
+                }}
+              >
+                課程查詢
+              </Text>
+            </Column>
+          </Column>
+        </ScrollView>
+      </Host>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    padding: PADDING,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: GAP,
-  },
-  item: {
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  itemText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
-});
